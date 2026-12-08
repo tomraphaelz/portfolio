@@ -36,11 +36,27 @@
   <script>
     // --- Language Auto-Routing ---
     (function() {
-      var pref = localStorage.getItem('preferredLang');
+      var params = new URLSearchParams(window.location.search);
+      var explicitLang = params.get('lang');
+      if (explicitLang === 'de') {
+        try { localStorage.setItem('preferredLang', 'de'); } catch (_) {}
+        if (window.location.protocol !== 'file:') {
+          try {
+            params.delete('lang');
+            var cleanQuery = params.toString();
+            var cleanUrl = window.location.pathname + (cleanQuery ? '?' + cleanQuery : '') + window.location.hash;
+            window.history.replaceState(null, '', cleanUrl);
+          } catch (_) {}
+        }
+        return;
+      }
+
+      var pref = null;
+      try { pref = localStorage.getItem('preferredLang'); } catch (_) {}
       if (pref === 'en') {
         window.location.replace('en/index.html' + window.location.hash);
       } else if (!pref) {
-        var lang = navigator.language || navigator.userLanguage;
+        var lang = navigator.language || navigator.userLanguage || '';
         if (!lang.toLowerCase().startsWith('de')) {
           window.location.replace('en/index.html' + window.location.hash);
         }
@@ -277,28 +293,30 @@
         <span>Ausgewählte Projekte</span>
         <span>Index 2026 // 05</span>
       </div>
-      <div class="project-list-container flex flex-col w-full border-t border-neutral-200/60">
+      <div class="projects-stage relative lg:flex lg:items-stretch lg:gap-8 border-t border-neutral-200/60">
+      <div class="project-list-container flex flex-col flex-1 min-w-0">
         
         <!-- Projekt 1: Festify -->
-        <div class="project-item group py-8 md:py-12 border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative cursor-pointer" data-image="assets/images/festify-thumbnail.webp" data-url="projekte/festify.html">
+        <div class="project-item group border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative" data-image="assets/images/festify-thumbnail.webp" data-url="projekte/festify.html">
           <!-- Main Row -->
-          <div class="project-main-row w-full flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 md:items-start">
+          <a href="projekte/festify.html" class="project-main-row w-full py-8 md:py-12 flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 lg:gap-6 md:items-start no-underline text-inherit">
             <!-- Title -->
-            <div class="flex items-baseline gap-6 md:gap-12 md:col-span-4">
+            <div class="flex items-baseline gap-5 md:gap-8 lg:gap-5 xl:gap-8 md:col-span-4 lg:col-span-5">
               <span class="font-mono text-xs md:text-sm text-neutral-500 group-hover:text-red-600 transition-colors duration-300">01</span>
-              <h3 class="text-2xl md:text-4xl font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Festify</h3>
+              <h3 class="text-2xl md:text-3xl xl:text-[2rem] font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Festify</h3>
             </div>
             
-            <!-- Description (Desktop) -->
-            <p class="hidden md:block md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Hunderte Event-Fotos, verstreut in Chats und Clouds – das wollten wir lösen. Von der Nutzerforschung bis zum funktionierenden React-Prototyp habe ich eine PWA mitgestaltet, die Erinnerungen automatisch bündelt, ganz ohne Download oder Login.</p>
-            
-            <!-- Tags (Desktop) -->
-            <div class="hidden md:flex md:col-span-3 flex-wrap gap-2 justify-end content-start">
-              <span class="project-tag">React</span>
-              <span class="project-tag">UX Research</span>
-              <span class="project-tag">PWA</span>
-              <span class="project-tag">Prototyping</span>
-              <span class="project-tag">Figma</span>
+            <!-- Description & Tags (Desktop) -->
+            <div class="hidden md:contents lg:flex lg:flex-col lg:col-span-6 lg:gap-3.5">
+              <p class="md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Hunderte Event-Fotos, verstreut in Chats und Clouds – das wollten wir lösen. Von der Nutzerforschung bis zum funktionierenden React-Prototyp habe ich eine PWA mitgestaltet, die Erinnerungen automatisch bündelt, ganz ohne Download oder Login.</p>
+              
+              <div class="md:flex md:col-span-3 flex flex-wrap gap-1.5 md:justify-end lg:justify-start content-start">
+                <span class="project-tag">React</span>
+                <span class="project-tag">UX Research</span>
+                <span class="project-tag">PWA</span>
+                <span class="project-tag">Prototyping</span>
+                <span class="project-tag">Figma</span>
+              </div>
             </div>
 
             <!-- SVG Arrow (Desktop) -->
@@ -314,11 +332,11 @@
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
             </div>
-          </div>
+          </a>
 
           <!-- Mobile Accordion (hidden by default, expands via JS) -->
           <div class="mobile-accordion overflow-hidden max-h-0 opacity-0 transition-all duration-500 ease-in-out md:hidden">
-            <div class="pt-6 pb-2 flex flex-col gap-4">
+            <div class="pt-0 pb-8 flex flex-col gap-4">
               <picture>
                 <source srcset="./assets/images/festify-thumbnail.webp" type="image/webp">
                 <img src="./assets/images/festify-thumbnail.webp" alt="Festify Thumbnail" class="w-full aspect-[3/2] object-cover rounded shadow-sm animate-fade-in" />
@@ -340,25 +358,26 @@
         </div>
 
         <!-- Projekt 2: Van Gogh VR Experience -->
-        <div class="project-item group py-8 md:py-12 border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative cursor-pointer" data-image="assets/images/VanGogh_poster.webp" data-url="projekte/van-gogh-vr-experience.html">
+        <div class="project-item group border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative" data-image="assets/images/VanGogh_poster.webp" data-url="projekte/van-gogh-vr-experience.html">
           <!-- Main Row -->
-          <div class="project-main-row w-full flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 md:items-start">
+          <a href="projekte/van-gogh-vr-experience.html" class="project-main-row w-full py-8 md:py-12 flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 lg:gap-6 md:items-start no-underline text-inherit">
             <!-- Title -->
-            <div class="flex items-baseline gap-6 md:gap-12 md:col-span-4">
+            <div class="flex items-baseline gap-5 md:gap-8 lg:gap-5 xl:gap-8 md:col-span-4 lg:col-span-5">
               <span class="font-mono text-xs md:text-sm text-neutral-500 group-hover:text-red-600 transition-colors duration-300">02</span>
-              <h3 class="text-2xl md:text-4xl font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Van Gogh VR Experience</h3>
+              <h3 class="text-2xl md:text-3xl xl:text-[2rem] font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Van Gogh VR Experience</h3>
             </div>
             
-            <!-- Description (Desktop) -->
-            <p class="hidden md:block md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Was passiert, wenn man mit Van Gogh sprechen kann? Im Team mit zwei Kommilitonen habe ich eine immersive VR-Experience für das Visiodrom Wuppertal entwickelt – mein Fokus lag auf UX-Konzeption, Van Gogh Persona-Prompt-Design und Prompt Engineering der KI-gestützten Sprachinteraktion.</p>
-            
-            <!-- Tags (Desktop) -->
-            <div class="hidden md:flex md:col-span-3 flex-wrap gap-2 justify-end content-start">
-              <span class="project-tag">VR Experience</span>
-              <span class="project-tag">UX-Konzeption</span>
-              <span class="project-tag">Prompt Engineering</span>
-              <span class="project-tag">GenAI</span>
-              <span class="project-tag">Persona Design</span>
+            <!-- Description & Tags (Desktop) -->
+            <div class="hidden md:contents lg:flex lg:flex-col lg:col-span-6 lg:gap-3.5">
+              <p class="md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Was passiert, wenn man mit Van Gogh sprechen kann? Im Team mit zwei Kommilitonen habe ich eine immersive VR-Experience für das Visiodrom Wuppertal entwickelt – mein Fokus lag auf UX-Konzeption, Van Gogh Persona-Prompt-Design und Prompt Engineering der KI-gestützten Sprachinteraktion.</p>
+              
+              <div class="md:flex md:col-span-3 flex flex-wrap gap-1.5 md:justify-end lg:justify-start content-start">
+                <span class="project-tag">VR Experience</span>
+                <span class="project-tag">UX-Konzeption</span>
+                <span class="project-tag">Prompt Engineering</span>
+                <span class="project-tag">GenAI</span>
+                <span class="project-tag">Persona Design</span>
+              </div>
             </div>
 
             <!-- SVG Arrow (Desktop) -->
@@ -374,11 +393,11 @@
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
             </div>
-          </div>
+          </a>
 
           <!-- Mobile Accordion (hidden by default, expands via JS) -->
           <div class="mobile-accordion overflow-hidden max-h-0 opacity-0 transition-all duration-500 ease-in-out md:hidden">
-            <div class="pt-6 pb-2 flex flex-col gap-4">
+            <div class="pt-0 pb-8 flex flex-col gap-4">
               <picture>
                 <source srcset="./assets/images/VanGogh_poster.webp" type="image/webp">
                 <img src="./assets/images/VanGogh_poster.jpg" alt="Van Gogh VR Experience Thumbnail" class="w-full aspect-[3/2] object-cover rounded shadow-sm animate-fade-in" />
@@ -400,26 +419,27 @@
         </div>
 
         <!-- Projekt 3: Flunk-E -->
-        <div class="project-item group py-8 md:py-12 border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative cursor-pointer" data-image="assets/images/Flunk-E_poster.webp" data-url="projekte/flunky-ball.html">
+        <div class="project-item group border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative" data-image="assets/images/Flunk-E_poster.webp" data-url="projekte/flunky-ball.html">
           <!-- Main Row -->
-          <div class="project-main-row w-full flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 md:items-start">
+          <a href="projekte/flunky-ball.html" class="project-main-row w-full py-8 md:py-12 flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 lg:gap-6 md:items-start no-underline text-inherit">
             <!-- Title -->
-            <div class="flex items-baseline gap-6 md:gap-12 md:col-span-4">
+            <div class="flex items-baseline gap-5 md:gap-8 lg:gap-5 xl:gap-8 md:col-span-4 lg:col-span-5">
               <span class="font-mono text-xs md:text-sm text-neutral-500 group-hover:text-red-600 transition-colors duration-300">03</span>
-              <h3 class="text-2xl md:text-4xl font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Flunk-E</h3>
+              <h3 class="text-2xl md:text-3xl xl:text-[2rem] font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Flunk-E</h3>
             </div>
             
-            <!-- Description (Desktop) -->
-            <p class="hidden md:block md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Ein Partyspiel fair machen, ohne den Spaß zu verlieren – das war die Herausforderung. Mit Sensoren, Bluetooth und einer App als digitalem Game Master haben wir Flunkyball neu gedacht. Ausgestellt auf dem European Media Art Festival 2025.</p>
-            
-            <!-- Tags (Desktop) -->
-            <div class="hidden md:flex md:col-span-3 flex-wrap gap-2 justify-end content-start">
-              <span class="project-tag">IoT</span>
-              <span class="project-tag">App Design</span>
-              <span class="project-tag">Game Design</span>
-              <span class="project-tag">Usability Testing</span>
-              <span class="project-tag">BLE</span>
-              <span class="project-tag">Arduino</span>
+            <!-- Description & Tags (Desktop) -->
+            <div class="hidden md:contents lg:flex lg:flex-col lg:col-span-6 lg:gap-3.5">
+              <p class="md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Ein Partyspiel fair machen, ohne den Spaß zu verlieren – das war die Herausforderung. Mit Sensoren, Bluetooth und einer App als digitalem Game Master haben wir Flunkyball neu gedacht. Ausgestellt auf dem European Media Art Festival 2025.</p>
+              
+              <div class="md:flex md:col-span-3 flex flex-wrap gap-1.5 md:justify-end lg:justify-start content-start">
+                <span class="project-tag">IoT</span>
+                <span class="project-tag">App Design</span>
+                <span class="project-tag">Game Design</span>
+                <span class="project-tag">Usability Testing</span>
+                <span class="project-tag">BLE</span>
+                <span class="project-tag">Arduino</span>
+              </div>
             </div>
 
             <!-- SVG Arrow (Desktop) -->
@@ -435,11 +455,11 @@
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
             </div>
-          </div>
+          </a>
 
           <!-- Mobile Accordion (hidden by default, expands via JS) -->
           <div class="mobile-accordion overflow-hidden max-h-0 opacity-0 transition-all duration-500 ease-in-out md:hidden">
-            <div class="pt-6 pb-2 flex flex-col gap-4">
+            <div class="pt-0 pb-8 flex flex-col gap-4">
               <picture>
                 <source srcset="assets/images/Flunk-E_poster.webp" type="image/webp">
                 <img src="assets/images/Flunk-E_poster.jpg" alt="Flunk-E Thumbnail" class="w-full aspect-[3/2] object-cover rounded shadow-sm animate-fade-in" />
@@ -462,25 +482,26 @@
         </div>
 
         <!-- Projekt 4: Vodafone (Confidential) -->
-        <div class="project-item group py-8 md:py-12 border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative cursor-pointer md:cursor-default" data-image="" data-url="">
+        <div class="project-item group py-8 md:py-12 border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative cursor-pointer md:cursor-default" data-image="" data-url="" tabindex="0">
           <!-- Main Row -->
-          <div class="project-main-row w-full flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 md:items-start">
+          <div class="project-main-row w-full flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 lg:gap-6 md:items-start">
             <!-- Title -->
-            <div class="flex items-baseline gap-6 md:gap-12 md:col-span-4">
+            <div class="flex items-baseline gap-5 md:gap-8 lg:gap-5 xl:gap-8 md:col-span-4 lg:col-span-5">
               <span class="font-mono text-xs md:text-sm text-neutral-500 group-hover:text-red-600 transition-colors duration-300">04</span>
-              <h3 class="text-2xl md:text-4xl font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Vodafone</h3>
+              <h3 class="text-2xl md:text-3xl xl:text-[2rem] font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Vodafone</h3>
             </div>
             
-            <!-- Description (Desktop) -->
-            <p class="hidden md:block md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Enterprise-Design für eine der weltweit führenden Mobilfunkmarken. Aufgrund einer Geheimhaltungsvereinbarung sind Projektdetails vertraulich – meine Arbeit konzentriert sich auf die Integration generativer Intelligenz in Enterprise-Workflows, die Mitgestaltung eines globalen Design-Systems und die Durchführung qualitativer Nutzerforschung.</p>
-            
-            <!-- Tags (Desktop) -->
-            <div class="hidden md:flex md:col-span-3 flex-wrap gap-2 justify-end content-start">
-              <span class="project-tag">Enterprise Design</span>
-              <span class="project-tag">Design Systems</span>
-              <span class="project-tag">GenAI Workflows</span>
-              <span class="project-tag">UX Research</span>
-              <span class="project-tag">Telecom</span>
+            <!-- Description & Tags (Desktop) -->
+            <div class="hidden md:contents lg:flex lg:flex-col lg:col-span-6 lg:gap-3.5">
+              <p class="md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Enterprise-Design für eine der weltweit führenden Mobilfunkmarken. Aufgrund einer Geheimhaltungsvereinbarung sind Projektdetails vertraulich – meine Arbeit konzentriert sich auf die Integration generativer Intelligenz in Enterprise-Workflows, die Mitgestaltung eines globalen Design-Systems und die Durchführung qualitativer Nutzerforschung.</p>
+              
+              <div class="md:flex md:col-span-3 flex flex-wrap gap-1.5 md:justify-end lg:justify-start content-start">
+                <span class="project-tag">Enterprise Design</span>
+                <span class="project-tag">Design Systems</span>
+                <span class="project-tag">GenAI Workflows</span>
+                <span class="project-tag">UX Research</span>
+                <span class="project-tag">Telecom</span>
+              </div>
             </div>
 
             <!-- SVG Lock (Desktop) -->
@@ -522,25 +543,26 @@
         </div>
 
         <!-- Projekt 5: Phoenix Contact (Confidential) -->
-        <div class="project-item group py-8 md:py-12 border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative cursor-pointer md:cursor-default" data-image="" data-url="">
+        <div class="project-item group py-8 md:py-12 border-b border-neutral-200/60 flex flex-col transition-all duration-300 relative cursor-pointer md:cursor-default" data-image="" data-url="" tabindex="0">
           <!-- Main Row -->
-          <div class="project-main-row w-full flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 md:items-start">
+          <div class="project-main-row w-full flex items-start justify-between md:grid md:grid-cols-12 md:gap-8 lg:gap-6 md:items-start">
             <!-- Title -->
-            <div class="flex items-baseline gap-6 md:gap-12 md:col-span-4">
+            <div class="flex items-baseline gap-5 md:gap-8 lg:gap-5 xl:gap-8 md:col-span-4 lg:col-span-5">
               <span class="font-mono text-xs md:text-sm text-neutral-500 group-hover:text-red-600 transition-colors duration-300">05</span>
-              <h3 class="text-2xl md:text-4xl font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Phoenix Contact</h3>
+              <h3 class="text-2xl md:text-3xl xl:text-[2rem] font-display font-light text-neutral-900 group-hover:translate-x-2 transition-transform duration-300">Phoenix Contact</h3>
             </div>
             
-            <!-- Description (Desktop) -->
-            <p class="hidden md:block md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Usability-Evaluation einer Funktion innerhalb der Webanwendung von Phoenix Contact. Als Gruppenleiter habe ich gemeinsam mit dem Team qualitative Usability-Tests (Lautes Denken &amp; Interviews) sowie eine ergänzende quantitative Befragung durchgeführt, um Nutzungshürden am Prototypen zu identifizieren und konkrete Handlungsempfehlungen abzuleiten.</p>
-            
-            <!-- Tags (Desktop) -->
-            <div class="hidden md:flex md:col-span-3 flex-wrap gap-2 justify-end content-start">
-              <span class="project-tag">UX Research</span>
-              <span class="project-tag">Usability Testing</span>
-              <span class="project-tag">Qualitative Interviews</span>
-              <span class="project-tag">Surveys</span>
-              <span class="project-tag">Gruppenleitung</span>
+            <!-- Description & Tags (Desktop) -->
+            <div class="hidden md:contents lg:flex lg:flex-col lg:col-span-6 lg:gap-3.5">
+              <p class="md:col-span-4 text-sm font-light leading-relaxed text-neutral-600">Usability-Evaluation einer Funktion innerhalb der Webanwendung von Phoenix Contact. Als Gruppenleiter habe ich gemeinsam mit dem Team qualitative Usability-Tests (Lautes Denken &amp; Interviews) sowie eine ergänzende quantitative Befragung durchgeführt, um Nutzungshürden am Prototypen zu identifizieren und konkrete Handlungsempfehlungen abzuleiten.</p>
+              
+              <div class="md:flex md:col-span-3 flex flex-wrap gap-1.5 md:justify-end lg:justify-start content-start">
+                <span class="project-tag">UX Research</span>
+                <span class="project-tag">Usability Testing</span>
+                <span class="project-tag">Qualitative Interviews</span>
+                <span class="project-tag">Surveys</span>
+                <span class="project-tag">Gruppenleitung</span>
+              </div>
             </div>
 
             <!-- SVG Lock (Desktop) -->
@@ -583,12 +605,24 @@
 
       </div>
 
-      <!-- Desktop Floating Cursor Hover Image Container -->
-      <div id="project-hover-image" class="pointer-events-none fixed z-40 hidden w-[320px] aspect-[3/2] bg-transparent">
-        <div class="w-full h-full relative squircle-wrapper bg-white">
-          <img src="" alt="Vorschau" class="w-full h-full object-cover" />
-          <div class="absolute inset-0 border border-neutral-200/50 pointer-events-none"></div>
+      <!-- Desktop Editorial Filmstrip Rail (lg+) -->
+      <aside class="project-filmstrip-rail hidden lg:block w-[352px] shrink-0 border-l border-neutral-200/60 pl-8 relative" aria-hidden="true">
+        <div id="project-hover-image" class="pointer-events-none">
+          <div class="filmstrip-frame-shadow">
+            <div class="filmstrip-frame squircle-wrapper">
+              <div id="project-filmstrip-track" class="filmstrip-track"></div>
+              <div class="absolute inset-0 border border-neutral-200/60 pointer-events-none"></div>
+            </div>
+          </div>
+          <div class="mt-3 flex items-center justify-between px-1 font-mono text-[10px] uppercase tracking-widest text-neutral-400 select-none">
+            <span class="inline-flex items-center gap-2">
+              <span class="filmstrip-meta-dot" aria-hidden="true"></span>
+              <span id="filmstrip-index">01 / 05</span>
+            </span>
+            <span id="filmstrip-label" class="truncate max-w-[190px] text-right">Festify</span>
+          </div>
         </div>
+      </aside>
       </div>
     </section>
     <section id="cv" class="mb-32 pt-24 md:pt-32">

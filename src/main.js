@@ -3,14 +3,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================
   // 0. LANGUAGE MEMORY
   // =========================================
-  const langLinks = document.querySelectorAll('.lang-pill-custom a');
+  const langLinks = document.querySelectorAll('.lang-pill-custom a, .lang-pill-mobile a');
   langLinks.forEach(link => {
     link.addEventListener('click', () => {
-      const text = link.textContent.trim().toUpperCase();
-      if (text === 'EN') {
-        localStorage.setItem('preferredLang', 'en');
-      } else if (text === 'DE') {
-        localStorage.setItem('preferredLang', 'de');
+      try {
+        if (link.classList.contains('lang-link-en')) {
+          localStorage.setItem('preferredLang', 'en');
+        } else if (link.classList.contains('lang-link-de')) {
+          localStorage.setItem('preferredLang', 'de');
+        }
+      } catch (_) {
+        // Ignore storage errors on restricted origins
       }
     });
   });
@@ -211,91 +214,271 @@ document.addEventListener('DOMContentLoaded', () => {
   }, { threshold: 0.15 });
   document.querySelectorAll('.project-fadein').forEach(el => observer.observe(el));
 
-  // --- DYNAMIC PROJECT HOVER REVEAL & MOBILE ACCORDION LOGIK ---
-  const projectItems = document.querySelectorAll('.project-item');
+  // --- EDITORIAL FILMSTRIP RAIL & MOBILE ACCORDION LOGIK ---
+  const projectItems = Array.from(document.querySelectorAll('.project-item'));
+  const projectListContainer = document.querySelector('.project-list-container');
+  const filmstripRail = document.querySelector('.project-filmstrip-rail');
   const hoverImageContainer = document.getElementById('project-hover-image');
-  const hoverImg = hoverImageContainer ? hoverImageContainer.querySelector('img') : null;
+  const filmstripTrack = document.getElementById('project-filmstrip-track');
+  const filmstripIndexEl = document.getElementById('filmstrip-index');
+  const filmstripLabelEl = document.getElementById('filmstrip-label');
+  const navHeader = document.querySelector('.nav-header');
 
-  // Mouse Cursor Follow (Lerp Physics)
-  let targetX = 0;
-  let targetY = 0;
-  let currentX = 0;
-  let currentY = 0;
-  const lerpFactor = 0.12; 
-  let hideTimeout = null;
+  if (projectItems.length > 0 && filmstripRail && hoverImageContainer && filmstripTrack) {
+    const isEnglish = document.documentElement.lang === 'en';
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const totalCountStr = String(projectItems.length).padStart(2, '0');
 
-  function updateHoverPosition() {
-    if (hoverImageContainer && !hoverImageContainer.classList.contains('hidden')) {
-      currentX += (targetX - currentX) * lerpFactor;
-      currentY += (targetY - currentY) * lerpFactor;
+    // Build vertical filmstrip slides dynamically from project rows (preloaded, zero flicker)
+    filmstripTrack.innerHTML = '';
+    const slideElements = projectItems.map((item, idx) => {
+      const imgSrc = item.getAttribute('data-image');
+      const title = item.querySelector('h3') ? item.querySelector('h3').textContent.trim() : `Project ${idx + 1}`;
+      const numStr = String(idx + 1).padStart(2, '0');
+      const slide = document.createElement('div');
+      slide.className = 'filmstrip-slide';
 
-      // Apply offset so image floats top-right of cursor (height is ~213px + 15px gap = 228px offset)
-      hoverImageContainer.style.transform = `translate3d(${currentX + 15}px, ${currentY - 228}px, 0)`;
-    }
-
-    requestAnimationFrame(updateHoverPosition);
-  }
-
-  if (projectItems.length > 0 && hoverImageContainer && hoverImg) {
-    let firstMove = true;
-
-    document.addEventListener('mousemove', (e) => {
-      targetX = e.clientX;
-      targetY = e.clientY;
-
-      if (firstMove) {
-        currentX = targetX;
-        currentY = targetY;
-        firstMove = false;
+      if (imgSrc) {
+        const img = document.createElement('img');
+        img.src = imgSrc;
+        img.alt = `${title} Preview`;
+        img.decoding = 'async';
+        slide.appendChild(img);
+      } else {
+        slide.classList.add('filmstrip-nda-slide', 'flex', 'flex-col', 'items-center', 'justify-center', 'p-6', 'text-center', 'gap-3');
+        const ndaTitle = isEnglish ? `${numStr} // CONFIDENTIAL` : `${numStr} // VERTRAULICH`;
+        const ndaSub = isEnglish
+          ? 'No public preview available (under NDA)'
+          : 'Keine öffentliche Vorschau (Geheimhaltungsvereinbarung)';
+        slide.innerHTML = `
+          <div class="w-10 h-10 rounded-full bg-white border border-neutral-200/80 shadow-xs flex items-center justify-center text-neutral-500">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <div class="space-y-1">
+            <p class="font-mono text-[10px] tracking-widest uppercase text-neutral-500">${ndaTitle}</p>
+            <p class="text-xs font-light text-neutral-500">${ndaSub}</p>
+          </div>
+        `;
       }
+      filmstripTrack.appendChild(slide);
+      return { slide, title, numStr, hasImage: Boolean(imgSrc) };
     });
 
-    // Start continuous loop
-    requestAnimationFrame(updateHoverPosition);
+    // Rail physics state (rAF runs ONLY while animating — zero idle CPU load)
+    let activeIndex = 0;
+    let isInteracting = false;
+    let currentY = 24;
+    let targetY = 24;
+    let currentParallaxX = 0;
+    let targetParallaxX = 0;
+    let currentParallaxY = 0;
+    let targetParallaxY = 0;
+    let rafId = null;
 
-    projectItems.forEach(item => {
-      // Desktop Hover Behavior
-      item.addEventListener('mouseenter', () => {
-        if (window.innerWidth >= 768) {
-          if (hideTimeout) clearTimeout(hideTimeout);
-          
-          const imgSrc = item.getAttribute('data-image');
-          if (imgSrc) {
-            hoverImg.src = imgSrc;
-            hoverImageContainer.classList.remove('hidden');
-            // Force layout reflow before adding opacity class
-            void hoverImageContainer.offsetWidth;
-            hoverImageContainer.classList.add('is-visible');
-          } else {
-            hoverImageContainer.classList.remove('is-visible');
-            hoverImageContainer.classList.add('hidden');
+    const LERP_RAIL = 0.14;
+    const LERP_PARALLAX = 0.12;
+    const NAV_CLEARANCE = 24;
+    const VIEWPORT_BOTTOM_CLEARANCE = 24;
+    const RAIL_TOP_PAD = 24;
+    const RAIL_BOTTOM_PAD = 24;
+
+    function computeClampedTargetY(index) {
+      const item = projectItems[index];
+      if (!item || window.innerWidth < 1024) return RAIL_TOP_PAD;
+
+      const railRect = filmstripRail.getBoundingClientRect();
+      const itemRect = item.getBoundingClientRect();
+      const stageHeight = hoverImageContainer.offsetHeight || 242;
+      const navBottom = navHeader ? navHeader.getBoundingClientRect().bottom : 80;
+
+      // Ideal Y: vertically centered on the active project row
+      const idealLocalY = (itemRect.top - railRect.top) + (itemRect.height - stageHeight) / 2;
+
+      // Hard safety bounds: never enter sticky nav zone, never leave viewport or rail
+      const minViewportLocalY = (navBottom + NAV_CLEARANCE) - railRect.top;
+      const maxViewportLocalY = (window.innerHeight - stageHeight - VIEWPORT_BOTTOM_CLEARANCE) - railRect.top;
+
+      const minLocalY = Math.max(RAIL_TOP_PAD, minViewportLocalY);
+      const maxRailLocalY = Math.max(RAIL_TOP_PAD, railRect.height - stageHeight - RAIL_BOTTOM_PAD);
+      const maxLocalY = Math.min(maxRailLocalY, maxViewportLocalY);
+
+      if (minLocalY > maxLocalY) {
+        return Math.min(maxRailLocalY, Math.max(RAIL_TOP_PAD, minLocalY));
+      }
+
+      return Math.max(minLocalY, Math.min(maxLocalY, idealLocalY));
+    }
+
+    function applyTransforms() {
+      // Clamp vertical micro-parallax within rail bounds & below sticky nav clearance zone
+      const railRect = filmstripRail.getBoundingClientRect();
+      const stageHeight = hoverImageContainer.offsetHeight || 242;
+      const navBottom = navHeader ? navHeader.getBoundingClientRect().bottom : 80;
+      const maxRailLocalY = Math.max(RAIL_TOP_PAD, railRect.height - stageHeight - RAIL_BOTTOM_PAD);
+      const minSafeY = Math.min(maxRailLocalY, Math.max(RAIL_TOP_PAD, (navBottom + NAV_CLEARANCE) - railRect.top));
+      const finalY = Math.min(maxRailLocalY, Math.max(minSafeY, currentY + currentParallaxY));
+      const finalX = currentParallaxX;
+
+      hoverImageContainer.style.transform = `translate3d(${finalX.toFixed(2)}px, ${finalY.toFixed(2)}px, 0)`;
+
+      // Counter-parallax on active slide image for subtle optical depth
+      const activeSlide = slideElements[activeIndex];
+      if (activeSlide && activeSlide.hasImage) {
+        activeSlide.slide.style.setProperty('--img-px', `${(-finalX * 0.65).toFixed(2)}px`);
+        activeSlide.slide.style.setProperty('--img-py', `${(-currentParallaxY * 0.5).toFixed(2)}px`);
+      }
+    }
+
+    function tick() {
+      if (reducedMotionQuery.matches) {
+        currentY = targetY;
+        currentParallaxX = 0;
+        currentParallaxY = 0;
+        applyTransforms();
+        rafId = null;
+        return;
+      }
+
+      currentY += (targetY - currentY) * LERP_RAIL;
+      currentParallaxX += (targetParallaxX - currentParallaxX) * LERP_PARALLAX;
+      currentParallaxY += (targetParallaxY - currentParallaxY) * LERP_PARALLAX;
+
+      applyTransforms();
+
+      const settled =
+        Math.abs(targetY - currentY) < 0.2 &&
+        Math.abs(targetParallaxX - currentParallaxX) < 0.08 &&
+        Math.abs(targetParallaxY - currentParallaxY) < 0.08;
+
+      if (!settled || isInteracting) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        currentY = targetY;
+        currentParallaxX = targetParallaxX;
+        currentParallaxY = targetParallaxY;
+        applyTransforms();
+        rafId = null;
+      }
+    }
+
+    function ensureAnimating() {
+      if (rafId === null && window.innerWidth >= 1024) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function updateMeta(index) {
+      const meta = slideElements[index];
+      if (!meta) return;
+      if (filmstripIndexEl) {
+        filmstripIndexEl.textContent = `${meta.numStr} / ${totalCountStr}`;
+      }
+      if (filmstripLabelEl) {
+        filmstripLabelEl.textContent = meta.title;
+      }
+    }
+
+    function activateProject(index, { snap = false } = {}) {
+      if (window.innerWidth < 1024) return;
+
+      // Reset counter-parallax on previous slide
+      const prevSlide = slideElements[activeIndex];
+      if (prevSlide && prevSlide.hasImage && activeIndex !== index) {
+        prevSlide.slide.style.setProperty('--img-px', '0px');
+        prevSlide.slide.style.setProperty('--img-py', '0px');
+      }
+
+      activeIndex = index;
+      updateMeta(index);
+
+      if (snap || reducedMotionQuery.matches) {
+        filmstripTrack.classList.add('no-transition');
+        filmstripTrack.style.transform = `translate3d(0, ${-index * 100}%, 0)`;
+        void filmstripTrack.offsetHeight;
+        filmstripTrack.classList.remove('no-transition');
+      } else {
+        filmstripTrack.style.transform = `translate3d(0, ${-index * 100}%, 0)`;
+      }
+
+      targetY = computeClampedTargetY(index);
+      if (snap || reducedMotionQuery.matches) {
+        currentY = targetY;
+        currentParallaxX = 0;
+        currentParallaxY = 0;
+        applyTransforms();
+      } else {
+        ensureAnimating();
+      }
+    }
+
+    // Initialize resting position aligned to Project 01 (and re-sync once custom fonts finish loading)
+    if (window.innerWidth >= 1024) {
+      activateProject(0, { snap: true });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          if (window.innerWidth >= 1024 && !isInteracting) {
+            activateProject(activeIndex, { snap: true });
           }
+        });
+      }
+    }
+
+    // Bind Desktop Hover, Micro-Parallax, Keyboard Focus & Click/Mobile Accordion
+    projectItems.forEach((item, index) => {
+      item.addEventListener('mouseenter', () => {
+        if (window.innerWidth >= 1024) {
+          isInteracting = true;
+          hoverImageContainer.classList.add('is-active');
+          activateProject(index);
         }
       });
 
-      item.addEventListener('mouseleave', () => {
-        if (window.innerWidth >= 768) {
-          hoverImageContainer.classList.remove('is-visible');
-          if (hideTimeout) clearTimeout(hideTimeout);
-          hideTimeout = setTimeout(() => {
-            hoverImageContainer.classList.add('hidden');
-          }, 350); 
+      item.addEventListener('mousemove', (e) => {
+        if (window.innerWidth >= 1024 && !reducedMotionQuery.matches) {
+          const rect = item.getBoundingClientRect();
+          const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+          const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+          targetParallaxX = Math.max(-1, Math.min(1, nx)) * 6;
+          targetParallaxY = Math.max(-1, Math.min(1, ny)) * 8;
+          ensureAnimating();
         }
       });
 
-      // Click Navigation (Desktop) & Accordion Toggle (Mobile)
+      item.addEventListener('focusin', () => {
+        if (window.innerWidth >= 1024) {
+          isInteracting = true;
+          hoverImageContainer.classList.add('is-active');
+          targetParallaxX = 0;
+          targetParallaxY = 0;
+          activateProject(index);
+        }
+      });
+
+      // Keyboard toggle for non-link (NDA) items on mobile
+      item.addEventListener('keydown', (e) => {
+        if (window.innerWidth < 768 && !item.querySelector('a.project-main-row') && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          item.click();
+        }
+      });
+
+      // Native link navigation on desktop (>= 768px) & Accordion toggle on mobile (< 768px)
       item.addEventListener('click', (e) => {
-        const url = item.getAttribute('data-url');
-        
-        // On desktop: direct navigate
+        // On desktop: native <a class="project-main-row"> handles click, Cmd+Click, middle-click & context menu
         if (window.innerWidth >= 768) {
-          if (url) window.location.href = url;
           return;
         }
 
-        // On mobile: accordion expand/collapse
-        // If clicking on direct links inside expanded area, proceed with navigation
-        if (e.target.closest('a') || e.target.closest('.mobile-accordion a')) {
+        // On mobile: let explicit links inside the expanded accordion navigate natively
+        if (e.target.closest('.mobile-accordion a')) {
+          return;
+        }
+
+        // Allow modifier-clicks (Cmd/Ctrl/Shift/middle-click) to open native link directly
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) {
           return;
         }
 
@@ -303,7 +486,7 @@ document.addEventListener('DOMContentLoaded', () => {
         e.stopPropagation();
 
         const accordion = item.querySelector('.mobile-accordion');
-        const arrow = item.querySelector('.flex svg');
+        const arrow = item.querySelector('.md\\:hidden svg');
         if (!accordion) return;
 
         const isExpanded = accordion.classList.contains('is-expanded');
@@ -312,7 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
         projectItems.forEach(otherItem => {
           if (otherItem !== item) {
             const otherAccordion = otherItem.querySelector('.mobile-accordion');
-            const otherArrow = otherItem.querySelector('.flex svg');
+            const otherArrow = otherItem.querySelector('.md\\:hidden svg');
             if (otherAccordion && otherAccordion.classList.contains('is-expanded')) {
               otherAccordion.style.maxHeight = '0';
               otherAccordion.classList.remove('is-expanded');
@@ -337,12 +520,37 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    // Close accordion if resizing above mobile breakpoint
+    if (projectListContainer) {
+      const relaxRail = () => {
+        isInteracting = false;
+        hoverImageContainer.classList.remove('is-active');
+        targetParallaxX = 0;
+        targetParallaxY = 0;
+        ensureAnimating();
+      };
+
+      projectListContainer.addEventListener('mouseleave', relaxRail);
+      projectListContainer.addEventListener('focusout', (e) => {
+        if (!projectListContainer.contains(e.relatedTarget)) {
+          relaxRail();
+        }
+      });
+    }
+
+    // Keep preview gracefully clear of sticky navigation while scrolling
+    window.addEventListener('scroll', () => {
+      if (window.innerWidth >= 1024) {
+        targetY = computeClampedTargetY(activeIndex);
+        ensureAnimating();
+      }
+    }, { passive: true });
+
+    // Close accordion & re-sync rail on resize
     window.addEventListener('resize', () => {
       if (window.innerWidth >= 768) {
         projectItems.forEach(item => {
           const accordion = item.querySelector('.mobile-accordion');
-          const arrow = item.querySelector('.flex svg');
+          const arrow = item.querySelector('.md\\:hidden svg');
           if (accordion && accordion.classList.contains('is-expanded')) {
             accordion.style.maxHeight = '0';
             accordion.classList.remove('is-expanded');
@@ -350,10 +558,9 @@ document.addEventListener('DOMContentLoaded', () => {
             item.setAttribute('aria-expanded', 'false');
           }
         });
-        if (hoverImageContainer) {
-          hoverImageContainer.classList.remove('is-visible');
-          hoverImageContainer.classList.add('hidden');
-        }
+      }
+      if (window.innerWidth >= 1024) {
+        activateProject(activeIndex, { snap: true });
       }
     });
   }
