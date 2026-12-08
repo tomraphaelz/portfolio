@@ -22,10 +22,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // 1. GLOBALE FUNKTIONEN (Laufen überall)
   // =========================================
 
-  // --- Copyright Jahr ---
+  // --- Copyright Jahr (sprachbewusst) ---
   const copyEl = document.getElementById('copyright-text');
   if (copyEl) {
-    copyEl.innerHTML = `&copy; ${new Date().getFullYear()} Tom Ziegler. Alle Rechte vorbehalten.`;
+    const isEnglishDoc = document.documentElement.lang === 'en';
+    const rightsText = isEnglishDoc ? 'All rights reserved.' : 'Alle Rechte vorbehalten.';
+    copyEl.innerHTML = `&copy; ${new Date().getFullYear()} Tom Ziegler. ${rightsText}`;
   }
 
   // --- Scroll to Top Button ---
@@ -40,27 +42,6 @@ document.addEventListener('DOMContentLoaded', () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
-
-  // --- Loader Animation ---
-  const loader = document.getElementById('loader');
-  const bar = document.getElementById('loader-bar');
-  let progress = 0;
-
-  function animateLoader() {
-    if (progress < 100) {
-      progress += Math.random() * 25;
-      if (bar) bar.style.width = Math.min(progress, 100) + '%';
-      setTimeout(animateLoader, 150);
-    } else {
-      setTimeout(() => {
-        if (loader) {
-          loader.style.opacity = '0';
-          setTimeout(() => loader.style.display = 'none', 700);
-        }
-      }, 300);
-    }
-  }
-  animateLoader();
 
   // =========================================
   // 2. HOMEPAGE LOGIK (Nur Index.html)
