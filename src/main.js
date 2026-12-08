@@ -93,6 +93,82 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // --- Dezenter Navigation Scroll-Spy (Homepage) ---
+  const desktopNavSectionLinks = Array.from(document.querySelectorAll('.nav-header nav a[href^="#"]'));
+  if (desktopNavSectionLinks.length > 0) {
+    const mobileNavSectionLinks = Array.from(document.querySelectorAll('#mobile-menu a[href^="#"]'));
+    const navHeaderEl = document.querySelector('.nav-header');
+
+    const spyTargets = desktopNavSectionLinks
+      .map(link => {
+        const hash = link.getAttribute('href');
+        const section = hash ? document.querySelector(hash) : null;
+        return section ? { hash, section } : null;
+      })
+      .filter(Boolean);
+
+    if (spyTargets.length > 0) {
+      let currentActiveHash = null;
+      let spyTicking = false;
+
+      const setActiveNav = (hash) => {
+        if (hash === currentActiveHash) return;
+        currentActiveHash = hash;
+
+        desktopNavSectionLinks.forEach(link => {
+          const isMatch = link.getAttribute('href') === hash;
+          link.classList.toggle('is-active', isMatch);
+          if (isMatch) {
+            link.setAttribute('aria-current', 'location');
+          } else {
+            link.removeAttribute('aria-current');
+          }
+        });
+
+        mobileNavSectionLinks.forEach(link => {
+          const isMatch = link.getAttribute('href') === hash;
+          link.classList.toggle('is-active', isMatch);
+          if (isMatch) {
+            link.setAttribute('aria-current', 'location');
+          } else {
+            link.removeAttribute('aria-current');
+          }
+        });
+      };
+
+      const updateScrollSpy = () => {
+        spyTicking = false;
+        const navBottom = navHeaderEl ? navHeaderEl.getBoundingClientRect().bottom : 80;
+        const readingLine = navBottom + window.innerHeight * 0.28;
+        const nearBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40;
+
+        if (nearBottom) {
+          setActiveNav(spyTargets[spyTargets.length - 1].hash);
+          return;
+        }
+
+        let activeHash = null;
+        for (const target of spyTargets) {
+          if (target.section.getBoundingClientRect().top <= readingLine) {
+            activeHash = target.hash;
+          }
+        }
+        setActiveNav(activeHash);
+      };
+
+      const requestSpyUpdate = () => {
+        if (!spyTicking) {
+          spyTicking = true;
+          requestAnimationFrame(updateScrollSpy);
+        }
+      };
+
+      updateScrollSpy();
+      window.addEventListener('scroll', requestSpyUpdate, { passive: true });
+      window.addEventListener('resize', requestSpyUpdate, { passive: true });
+    }
+  }
+
   // --- Tabs (Lebenslauf) ---
   const tabExp = document.getElementById('tab-exp');
   const tabCert = document.getElementById('tab-cert');

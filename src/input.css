@@ -216,6 +216,47 @@ a.project-main-row:focus-visible {
   vertical-align: middle;
   width: 135px;
   text-align: left;
+  transition: color 0.3s ease, padding-left 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-reveal-link::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: #dc2626;
+  opacity: 0;
+  transform: translateY(-50%) scale(0);
+  transition:
+    opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.nav-reveal-link.is-active {
+  color: #171717;
+  font-weight: 500;
+  padding-left: 12px;
+}
+
+.nav-reveal-link.is-active::before {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+}
+
+#mobile-menu a.is-active {
+  color: #dc2626;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-reveal-link,
+  .nav-reveal-link::before {
+    transition: none !important;
+  }
 }
 
 .nav-reveal-wrapper {
